@@ -1,0 +1,72 @@
+{
+  "name": "Echo Minutes - Action Item Distribution",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "echo-minutes",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "1a1a1a1a-0001-4a4a-8a8a-000000000001",
+      "name": "Webhook - Receive Meeting Data",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.first().json.action_items || [];\nreturn items.map(item => ({ json: item }));"
+      },
+      "id": "2b2b2b2b-0002-4b4b-8b8b-000000000002",
+      "name": "Split Action Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "echo-minutes@yourdomain.com",
+        "toEmail": "={{$json.owner}}@yourcompany.com",
+        "subject": "New Action Item: {{$json.task}}",
+        "text": "=Hi {{$json.owner}},\n\nYou have a new action item from the latest meeting:\n\nTask: {{$json.task}}\nDeadline: {{$json.deadline}}\n\n- Echo Minutes",
+        "options": {}
+      },
+      "id": "3c3c3c3c-0003-4c4c-8c8c-000000000003",
+      "name": "Send Email to Owner",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [680, 220]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "sheetId": "YOUR_GOOGLE_SHEET_ID",
+        "range": "Meetings!A:D",
+        "options": {}
+      },
+      "id": "4d4d4d4d-0004-4d4d-8d8d-000000000004",
+      "name": "Log to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [680, 400]
+    }
+  ],
+  "connections": {
+    "Webhook - Receive Meeting Data": {
+      "main": [
+        [
+          { "node": "Split Action Items", "type": "main", "index": 0 },
+          { "node": "Log to Google Sheet", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Split Action Items": {
+      "main": [
+        [
+          { "node": "Send Email to Owner", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Echo Minutes — AI Meeting Assistant</title>
+  <meta name="description" content="Echo Minutes turns raw meeting transcripts into structured summaries, action items, and automated workflows using Claude AI." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+
+  <!-- ── HEADER ── -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <circle cx="14" cy="14" r="13" stroke="url(#lg)" stroke-width="2"/>
+            <path d="M8 14 Q14 8 20 14 Q14 20 8 14Z" fill="url(#lg)"/>
+            <defs>
+              <linearGradient id="lg" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#a78bfa"/>
+                <stop offset="100%" stop-color="#60a5fa"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <span class="logo-text">Echo Minutes</span>
+      </div>
+      <div class="header-meta">
+        <div class="status-pill" id="statusPill">
+          <span class="status-dot"></span>
+          <span class="status-label">Ready</span>
+        </div>
+        <span class="powered-by">Powered by Claude AI</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── MAIN ── -->
+  <main class="app-layout">
+
+    <!-- LEFT: Input Panel -->
+    <aside class="input-panel glass-card">
+      <div class="panel-title">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <rect x="1" y="1" width="14" height="14" rx="3" stroke="#a78bfa" stroke-width="1.5"/>
+          <path d="M4 5h8M4 8h6M4 11h4" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        Meeting Transcript
+      </div>
+
+      <textarea
+        id="transcript"
+        placeholder="Paste your meeting transcript here…&#10;(Whisper, Otter.ai, or any plain text)"
+        spellcheck="false"
+      ></textarea>
+
+      <button class="btn btn-sample" id="sampleBtn">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v6M7 7l3-3M7 7l-3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M1 10v2a1 1 0 001 1h10a1 1 0 001-1v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Load Sample Transcript
+      </button>
+
+      <button class="btn btn-primary" id="generateBtn">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1l1.8 4.2L14 7l-4.2 1.8L8 13l-1.8-4.2L2 7l4.2-1.8L8 1z" fill="currentColor"/></svg>
+        <span id="generateBtnLabel">Generate Summary</span>
+      </button>
+
+      <div class="status-bar" id="statusBar">
+        <div class="status-bar-inner" id="statusMsg"></div>
+      </div>
+
+      <!-- Quick stats after generation -->
+      <div class="quick-stats" id="quickStats" style="display:none;">
+        <div class="stat-chip">
+          <span class="stat-value" id="statActions">—</span>
+          <span class="stat-label">Action Items</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-value" id="statQuestions">—</span>
+          <span class="stat-label">Open Questions</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT: Tabs Panel -->
+    <section class="tabs-panel glass-card">
+      <nav class="tabs-nav" role="tablist">
+        <button class="tab-btn active" data-tab="summary" role="tab" aria-selected="true" id="tab-summary">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 3h10M2 7h7M2 11h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Summary
+        </button>
+        <button class="tab-btn" data-tab="actions" role="tab" id="tab-actions">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1" y="1" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M8 3h5M8 7h5M1 10l1.5 1.5L5 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Action Items
+        </button>
+        <button class="tab-btn" data-tab="automation" role="tab" id="tab-automation">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="3" cy="7" r="2" stroke="currentColor" stroke-width="1.5"/><circle cx="11" cy="3" r="2" stroke="currentColor" stroke-width="1.5"/><circle cx="11" cy="11" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M5 7h2.5M9 3.8l-1.5 2.4M9 10.2l-1.5-2.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          Automation
+        </button>
+        <button class="tab-btn" data-tab="chat" role="tab" id="tab-chat">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1 2a1 1 0 011-1h10a1 1 0 011 1v7a1 1 0 01-1 1H8l-3 3V10H2a1 1 0 01-1-1V2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+          AI Chat
+        </button>
+        <button class="tab-btn" data-tab="reports" role="tab" id="tab-reports">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 1h8l3 3v9a1 1 0 01-1 1H2a1 1 0 01-1-1V2a1 1 0 011-1z" stroke="currentColor" stroke-width="1.5"/><path d="M9 1v4h4" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+          Reports
+        </button>
+      </nav>
+
+      <!-- ── TAB: SUMMARY ── -->
+      <div id="summary" class="tab-content active" role="tabpanel">
+        <div class="tab-empty-state" id="summaryEmpty">
+          <div class="empty-icon">✦</div>
+          <p>Paste a transcript and click <strong>Generate Summary</strong> to see Claude's analysis here.</p>
+        </div>
+        <div id="summaryContent" style="display:none;">
+          <h2 class="meeting-title" id="reportTitle"></h2>
+          <div class="summary-text-box">
+            <p class="summary-text" id="summaryText"></p>
+          </div>
+          <div class="open-questions" id="openQuestionsSection" style="display:none;">
+            <h3 class="section-label">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" stroke="#f59e0b" stroke-width="1.5"/><path d="M7 4v4M7 10h.01" stroke="#f59e0b" stroke-width="1.5" stroke-linecap="round"/></svg>
+              Open Questions
+            </h3>
+            <ul id="openQuestions" class="oq-list"></ul>
+          </div>
+          <div class="voice-row">
+            <button class="btn btn-outline" id="voiceBtn">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M4 3v8M1 5v4M10 3v8M13 5v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              Play Voice Briefing
+            </button>
+            <audio id="audioPlayer" controls style="display:none;"></audio>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TAB: ACTION ITEMS ── -->
+      <div id="actions" class="tab-content" role="tabpanel">
+        <div class="tab-empty-state" id="actionsEmpty">
+          <div class="empty-icon">✔</div>
+          <p>Action items will appear here after generating a summary.</p>
+        </div>
+        <div id="actionsContent" style="display:none;">
+          <div class="actions-header">
+            <span class="section-label">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1 7l4 4 8-8" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Action Items
+            </span>
+            <button class="btn btn-accent" id="sendAutomationBtn">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1 1l12 6-12 6V8.5L9 7 1 5.5V1z" fill="currentColor"/></svg>
+              Send to Automation
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table id="actionTable">
+              <thead>
+                <tr><th>Task</th><th>Owner</th><th>Deadline</th></tr>
+              </thead>
+              <tbody id="actionItemsBody"></tbody>
+            </table>
+          </div>
+          <p class="automation-status" id="automationStatus"></p>
+        </div>
+      </div>
+
+      <!-- ── TAB: AUTOMATION ── -->
+      <div id="automation" class="tab-content" role="tabpanel">
+        <div class="automation-header">
+          <div>
+            <h2 class="section-title">Automation Workflow</h2>
+            <p class="section-sub">Visual execution canvas — watch the nodes light up in real time.</p>
+          </div>
+          <button class="btn btn-primary" id="triggerWorkflowBtn">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 2l9 5-9 5V2z" fill="currentColor"/></svg>
+            Trigger Run
+          </button>
+        </div>
+
+        <!-- SVG Workflow Canvas -->
+        <div class="workflow-canvas" id="workflowCanvas">
+          <svg id="workflowSvg" viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg">
+            <!-- Connection lines -->
+            <g class="wf-connections">
+              <line id="conn-1-2" x1="180" y1="140" x2="280" y2="100" class="wf-conn"/>
+              <line id="conn-1-3" x1="180" y1="140" x2="280" y2="180" class="wf-conn"/>
+              <line id="conn-2-4" x1="420" y1="100" x2="520" y2="100" class="wf-conn"/>
+              <line id="conn-3-5" x1="420" y1="180" x2="520" y2="180" class="wf-conn"/>
+            </g>
+            <!-- Nodes -->
+            <!-- Node 1: Webhook -->
+            <g class="wf-node" id="node-webhook_trigger" transform="translate(60,108)">
+              <rect width="120" height="64" rx="12" class="wf-node-rect"/>
+              <text x="60" y="24" class="wf-node-icon" text-anchor="middle">⚡</text>
+              <text x="60" y="42" class="wf-node-title" text-anchor="middle">Webhook</text>
+              <text x="60" y="56" class="wf-node-sub" text-anchor="middle">Trigger</text>
+            </g>
+            <!-- Node 2: Claude -->
+            <g class="wf-node" id="node-claude_processor" transform="translate(280,68)">
+              <rect width="140" height="64" rx="12" class="wf-node-rect"/>
+              <text x="70" y="24" class="wf-node-icon" text-anchor="middle">✦</text>
+              <text x="70" y="42" class="wf-node-title" text-anchor="middle">Claude AI</text>
+              <text x="70" y="56" class="wf-node-sub" text-anchor="middle">Process Transcript</text>
+            </g>
+            <!-- Node 3: Formatter -->
+            <g class="wf-node" id="node-action_item_formatter" transform="translate(280,148)">
+              <rect width="140" height="64" rx="12" class="wf-node-rect"/>
+              <text x="70" y="24" class="wf-node-icon" text-anchor="middle">📋</text>
+              <text x="70" y="42" class="wf-node-title" text-anchor="middle">Format</text>
+              <text x="70" y="56" class="wf-node-sub" text-anchor="middle">Action Items</text>
+            </g>
+            <!-- Node 4: Email -->
+            <g class="wf-node" id="node-email_node" transform="translate(520,68)">
+              <rect width="130" height="64" rx="12" class="wf-node-rect"/>
+              <text x="65" y="24" class="wf-node-icon" text-anchor="middle">✉️</text>
+              <text x="65" y="42" class="wf-node-title" text-anchor="middle">Send Email</text>
+              <text x="65" y="56" class="wf-node-sub" text-anchor="middle">team@company.com</text>
+            </g>
+            <!-- Node 5: Sheets -->
+            <g class="wf-node" id="node-sheets_node" transform="translate(520,148)">
+              <rect width="130" height="64" rx="12" class="wf-node-rect"/>
+              <text x="65" y="24" class="wf-node-icon" text-anchor="middle">📊</text>
+              <text x="65" y="42" class="wf-node-title" text-anchor="middle">Google Sheets</text>
+              <text x="65" y="56" class="wf-node-sub" text-anchor="middle">Meeting Tracker</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Execution Log -->
+        <div class="exec-log-wrap">
+          <div class="exec-log-header">
+            <span class="section-label">Execution Log</span>
+            <span class="log-badge" id="logBadge">Idle</span>
+          </div>
+          <div class="exec-log" id="execLog">
+            <div class="log-placeholder">No runs yet. Click <strong>Trigger Run</strong> to start.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TAB: AI CHAT ── -->
+      <div id="chat" class="tab-content" role="tabpanel">
+        <div class="chat-header">
+          <div class="chat-avatar">✦</div>
+          <div>
+            <div class="chat-agent-name">Echo Minutes AI</div>
+            <div class="chat-agent-sub">Ask anything about your meeting</div>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="clearChatBtn" title="Clear chat">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 4h10M5 4V2h4v2M11 4l-.7 8H3.7L3 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div class="chat-messages" id="chatMessages">
+          <div class="chat-bubble ai">
+            <div class="bubble-content">
+              Hi! I'm Echo Minutes. Generate a summary first, then ask me anything — like <em>"What did Alice commit to?"</em> or <em>"Summarize the key decisions."</em>
+            </div>
+          </div>
+        </div>
+        <div class="chat-input-row">
+          <div class="chat-input-wrap">
+            <textarea
+              id="chatInput"
+              class="chat-textarea"
+              placeholder="Ask about your meeting…"
+              rows="1"
+            ></textarea>
+          </div>
+          <button class="btn btn-send" id="sendChatBtn" aria-label="Send message">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M1 1l16 8-16 8V10.5L12 9 1 7.5V1z" fill="currentColor"/></svg>
+          </button>
+        </div>
+        <div class="chat-suggestions" id="chatSuggestions">
+          <span class="suggestion-label">Try:</span>
+          <button class="suggestion-chip" data-msg="What were the key decisions made?">Key decisions?</button>
+          <button class="suggestion-chip" data-msg="Who has the most action items?">Who owns the most?</button>
+          <button class="suggestion-chip" data-msg="What are the open questions?">Open questions?</button>
+          <button class="suggestion-chip" data-msg="Give me a 1-sentence TLDR of the meeting.">1-sentence TLDR</button>
+        </div>
+      </div>
+
+      <!-- ── TAB: REPORTS ── -->
+      <div id="reports" class="tab-content" role="tabpanel">
+        <div class="reports-header">
+          <span class="section-title">Past Meetings</span>
+          <button class="btn btn-ghost btn-sm" id="refreshReportsBtn">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M13 2v4H9M1 12V8h4M1.5 8A6 6 0 0112 4M12.5 8A6 6 0 012 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Refresh
+          </button>
+        </div>
+        <div id="reportsList" class="reports-list">
+          <div class="log-placeholder">No meetings processed yet.</div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
